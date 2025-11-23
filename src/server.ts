@@ -1,7 +1,8 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import path from 'path';
-import whatsappRouter from './whatsapp/routes';
+import telegramRouter from './telegram/routes';
+import { telegramService } from './telegram/service';
 
 // Load environment variables
 dotenv.config();
@@ -18,7 +19,7 @@ app.use('/generatedImages', express.static(path.join(__dirname, '..', 'generated
 app.use('/audioFile', express.static(path.join(__dirname, '..', 'audioFile')));
 
 // Routes
-app.use('/whatsapp', whatsappRouter);
+app.use('/telegram', telegramRouter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -26,7 +27,17 @@ app.get('/health', (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`🚀 Server is running on port ${PORT}`);
-  console.log(`📱 WhatsApp webhook: http://localhost:${PORT}/whatsapp/webhook`);
+
+  const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
+  if (webhookUrl) {
+    console.log(`📱 Telegram webhook mode enabled`);
+    console.log(`📱 Webhook endpoint: ${webhookUrl}/telegram/webhook`);
+    await telegramService.setWebhook(webhookUrl);
+  } else {
+    console.log(`📱 Telegram polling mode enabled (good for local development)`);
+  }
+
+  console.log(`✅ Telegram bot is ready!`);
 });
