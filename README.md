@@ -15,6 +15,7 @@
 
 - **💬 Telegram Integration**: Seamlessly chat via Telegram Bot API.
 - **🧠 Local Intelligence**: Powered by Llama 3.2 (via Ollama) for private, offline-capable inference.
+- **💾 Conversation Memory**: Upstash Redis integration for contextual, multi-turn conversations.
 - **🏋️ Fitness Personas**:
   - **Default**: Supportive online fitness trainer.
   - **Gold's Gym Mode**: Location-specific trainer with knowledge of pricing, amenities, and schedules.
@@ -31,6 +32,7 @@
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **LLM Engine**: [Ollama](https://ollama.com/)
 - **Messaging**: [Telegram Bot API](https://core.telegram.org/bots/api)
+- **Context Storage**: [Upstash Redis](https://upstash.com/) (cloud-based conversation history)
 
 ---
 
@@ -59,7 +61,27 @@ Ensure Ollama is running and pull the required model:
 ollama pull llama3.2:3b-instruct-q4_K_M
 ```
 
-### 3. Create Your Telegram Bot
+### 3. Setup Upstash Redis (Conversation History)
+
+The bot uses Upstash Redis to store conversation history, enabling contextual, multi-turn conversations.
+
+#### Create a Free Upstash Redis Database
+
+1. Go to [Upstash Console](https://console.upstash.com/)
+2. Sign up or log in
+3. Click **Create Database**
+4. Choose a name (e.g., "ai-wellness-mentor")
+5. Select a region close to you
+6. Click **Create**
+7. Copy the **REST URL** and **REST Token** from the database details
+
+> **Note**: The free tier includes 10,000 commands/day, which is sufficient for personal use.
+
+#### Optional: Skip Redis (No Conversation Memory)
+
+If you don't want conversation history, you can skip this step. The bot will work without Redis, but won't remember previous messages in the conversation.
+
+### 4. Create Your Telegram Bot
 
 1. Open Telegram and search for [@BotFather](https://t.me/botfather)
 2. Send `/newbot` and follow the prompts
@@ -69,7 +91,7 @@ ollama pull llama3.2:3b-instruct-q4_K_M
 
 Example token format: `123456789:ABCdefGHIjklMNOpqrsTUVwxyz`
 
-### 4. Configuration
+### 5. Configuration
 
 Create a `.env` file in the root directory:
 
@@ -82,6 +104,13 @@ TELEGRAM_WEBHOOK_URL=
 
 # Ollama Configuration
 OLLAMA_HOST=http://localhost:11434
+
+# Upstash Redis Configuration (for conversation history)
+UPSTASH_REDIS_REST_URL=your_upstash_redis_rest_url
+UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
+
+# Context Settings
+CONVERSATION_HISTORY_LIMIT=10
 
 # Server Configuration
 PORT=3000
@@ -112,7 +141,7 @@ ngrok http 3000
 # Copy the HTTPS URL (e.g., https://abc123.ngrok.io) to TELEGRAM_WEBHOOK_URL
 ```
 
-### 5. Run the Application
+### 6. Run the Application
 
 **Development Mode (with auto-reload):**
 ```bash
@@ -125,7 +154,7 @@ npm run build
 npm start
 ```
 
-### 6. Test Your Bot
+### 7. Test Your Bot
 
 1. Open Telegram
 2. Search for your bot by username
@@ -152,6 +181,8 @@ src/
 │   └── service.ts
 ├── prompts/          # System prompts & personas
 │   └── systemPrompt.ts
+├── redis/            # Conversation history storage
+│   └── service.ts
 ├── telegram/         # Telegram bot logic
 │   ├── routes.ts     # Express router
 │   └── service.ts    # Bot service & handlers

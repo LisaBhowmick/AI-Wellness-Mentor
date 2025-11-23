@@ -52,13 +52,56 @@ class TelegramService {
             // Send typing indicator
             await this.bot.sendChatAction(chatId, 'typing');
 
-            // Generate AI response using Ollama
-            const aiResponse = await ollamaService.generateAIResponse(userId, userInput);
+            // Store user message in Redis (non-blocking)
+            const { redisService } = await import('../redis/service');
+            redisService.addMessage(userId, 'user', userInput).catch(err =>
+                console.error('[Telegram] Error storing user message:', err)
+            );
 
-            // Send response back to user
-            await this.bot.sendMessage(chatId, aiResponse, {
+            // Send initial message that will be updated
+            const sentMessage = await this.bot.sendMessage(chatId, '💭 Thinking...', {
                 reply_to_message_id: msg.message_id,
             });
+
+            let fullResponse = '';
+            let lastUpdate = Date.now();
+            const UPDATE_INTERVAL = 1000; // Update every 1 second
+
+            // Generate AI response using streaming
+            await ollamaService.generateAIResponseStreaming(
+                userId,
+                userInput,
+                async (chunk: string) => {
+                    fullResponse += chunk;
+
+                    // Update message every second or when response is complete
+                    const now = Date.now();
+                    if (now - lastUpdate > UPDATE_INTERVAL) {
+                        try {
+                            await this.bot.editMessageText(fullResponse + '...', {
+                                chat_id: chatId,
+                                message_id: sentMessage.message_id,
+                            });
+                            lastUpdate = now;
+                        } catch (error) {
+                            // Ignore edit errors (message unchanged, etc.)
+                        }
+                    }
+                }
+            );
+
+            // Send final response (remove the "..." indicator)
+            try {
+                await this.bot.editMessageText(fullResponse, {
+                    chat_id: chatId,
+                    message_id: sentMessage.message_id,
+                });
+            } catch (error) {
+                // If edit fails, send as new message
+                await this.bot.sendMessage(chatId, fullResponse, {
+                    reply_to_message_id: msg.message_id,
+                });
+            }
 
             console.log(`[Telegram] Response sent to user ${userId}`);
         } catch (error) {
